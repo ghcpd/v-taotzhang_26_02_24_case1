@@ -1,0 +1,86 @@
+User: When a Python model uses a function decorated with `@contextmanager`, serializing the environment throws `NameError: name 'func' is not defined`. This completely breaks loading models that use context managers.
+
+I want this to work properly - functions with the context manager decorator should serialize and execute correctly without throwing weird NameErrors.
+
+There's a test script, run it to see the issue:
+
+```bash
+python test_context_manager_serialization.py
+```
+
+Fix it and make sure the test passes. Also write a README.md explaining what you changed.
+
+
+GitHub Copilot: Optimizing tool selection...Running the test script to reproduce the issue.
+
+Ran terminal command: python test_context_manager_serialization.py
+Completed with input: python test_context_manager_serialization.py
+
+Looking at `metaprogramming.py` to locate the serialization/prepare logic causing the NameError.
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/goldeneye-secondary/basecode/sqlmesh/utils/metaprogramming.py#1-1), lines 1 to 420
+
+Continuing to read the rest of metaprogramming.py for `prepare_env` and related helpers.
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/goldeneye-secondary/basecode/sqlmesh/utils/metaprogramming.py#420-420), lines 420 to 503
+
+Great, the failure matches the reported NameError. Next I’ll patch `serialize_env` to unwrap decorator wrappers like `@contextmanager` before capturing source.
+
+Replacing 26 lines with 36 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/goldeneye-secondary/basecode/sqlmesh/utils/metaprogramming.py)
+
+
+```
+
+```
+Running the test again to confirm the fix.
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Creating a root `README.md` summarizing the bug and fix.
+
+Created [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/goldeneye-secondary/README.md)
+
+✅ Fix applied and test passes.
+
+## What was done
+### 1. Reproduced the bug
+Ran:
+```bash
+python test_context_manager_serialization.py
+```
+Got:
+```
+FAILED: NameError during prepare_env - name 'func' is not defined
+```
+
+### 2. Fixed serialization for `@contextmanager`
+**File changed:** metaprogramming.py  
+**Function updated:** `serialize_env`
+
+**Core fix:**
+- Decorators like `@contextmanager` wrap the real function and store it in `__wrapped__`.
+- The old code serialized the *wrapper*, which references closure variables (like `func`) that don’t exist when re-executed.
+- The new code **unwraps callables with `inspect.unwrap` before capturing source and file info**, so the user-defined function (with the decorator still in its source) is serialized.
+
+### 3. Verified the fix
+Re-ran:
+```bash
+python test_context_manager_serialization.py
+```
+Result:
+```
+SUCCESS: Function with context manager serialized and executed correctly!
+```
+
+### 4. Added documentation
+Created README.md at repo root explaining:
+- The original failure
+- Why it happened
+- The exact fix
+- How to verify
+
+---
+
+If you want any additional tests added or want this upstreamed into another branch, say so.
+
+Made changes.

@@ -356,19 +356,29 @@ def serialize_env(env: t.Dict[str, t.Any], path: Path) -> t.Dict[str, Executable
 
     for k, v in env.items():
         if callable(v):
-            name = v.__name__
+            # Many decorators (e.g. @contextmanager, @lru_cache) wrap the original
+            # function and leave a reference in __wrapped__. Serializing the wrapper
+            # directly can produce code that references free variables from the
+            # decorator implementation (like `func`) and fails at runtime. We unwrap
+            # to the user-defined function before capturing source and file location.
+            target = v
+            if not inspect.isbuiltin(v):
+                try:
+                    target = inspect.unwrap(v)
+                except Exception:
+                    target = v
+
+            name = target.__name__
             name = k if name == "<lambda>" else name
 
             # We can't call getfile on built-in callables
             # https://docs.python.org/3/library/inspect.html#inspect.getfile
-            file_path = (
-                Path(inspect.getfile(inspect.unwrap(v))) if not inspect.isbuiltin(v) else None
-            )
+            file_path = Path(inspect.getfile(target)) if not inspect.isbuiltin(target) else None
 
             if _is_relative_to(file_path, path):
                 serialized[k] = Executable(
                     name=name,
-                    payload=normalize_source(v),
+                    payload=normalize_source(target),
                     kind=ExecutableKind.DEFINITION,
                     # Do `as_posix` to serialize windows path back to POSIX
                     path=t.cast(Path, file_path).relative_to(path.absolute()).as_posix(),
@@ -377,7 +387,7 @@ def serialize_env(env: t.Dict[str, t.Any], path: Path) -> t.Dict[str, Executable
                 )
             else:
                 serialized[k] = Executable(
-                    payload=f"from {v.__module__} import {name}",
+                    payload=f"from {target.__module__} import {name}",
                     kind=ExecutableKind.IMPORT,
                 )
         elif inspect.ismodule(v):
