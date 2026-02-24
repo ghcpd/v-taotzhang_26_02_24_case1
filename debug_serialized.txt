@@ -1,0 +1,15 @@
+KEYS: main_function_using_context_manager,test_context_manager,contextmanager
+ITEM main_function_using_context_manager kind=definition name=main_function_using_context_manager
+def main_function_using_context_manager():
+    with test_context_manager() as value:
+        result = value
+    return result
+---
+ITEM test_context_manager kind=definition name=test_context_manager
+@contextmanager
+def test_context_manager():
+    yield 'test_value'
+---
+ITEM contextmanager kind=import name=None
+from contextlib import contextmanager
+---

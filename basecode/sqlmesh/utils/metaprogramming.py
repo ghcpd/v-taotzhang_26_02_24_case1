@@ -281,13 +281,34 @@ def build_env(
                     else:
                         build_env(v, env=env, name=v.__name__, path=path)
         elif callable(obj):
+            # include any decorators applied to this function as globals
+            if obj_module:
+                for decorator in decorators(obj):
+                    if decorator in obj_module.__dict__:
+                        build_env(
+                            obj_module.__dict__[decorator],
+                            env=env,
+                            name=decorator,
+                            path=path,
+                        )
             for k, v in func_globals(obj).items():
                 build_env(v, env=env, name=k, path=path)
 
     if name not in env:
         # We only need to add the undecorated code of @macro() functions in env, which
-        # is accessible through the `__wrapped__` attribute added by functools.wraps
-        env[name] = obj.__wrapped__ if hasattr(obj, c.SQLMESH_MACRO) else obj
+        # is accessible through the `__wrapped__` attribute added by functools.wraps.
+        # Additionally, contextmanager-decorated functions wrap a generator function;
+        # if we serialize the wrapper we lose the closure variable `func` and later
+        # executing the wrapped source raises NameError.  To avoid this, unwrap the
+        # generator when building the environment so that the original generator is
+        # stored instead of the helper wrapper.
+        if hasattr(obj, c.SQLMESH_MACRO):
+            env[name] = obj.__wrapped__
+        elif hasattr(obj, "__wrapped__") and inspect.isgeneratorfunction(obj.__wrapped__):
+            # contextmanager wrapper unwrapping
+            env[name] = obj.__wrapped__
+        else:
+            env[name] = obj
 
         if (
             obj_module
@@ -356,6 +377,15 @@ def serialize_env(env: t.Dict[str, t.Any], path: Path) -> t.Dict[str, Executable
 
     for k, v in env.items():
         if callable(v):
+            # If the object is a wrapper around a generator (e.g. created by
+            # @contextmanager) then `inspect.unwrap` will return the original
+            # generator function.  Serializing the wrapper directly leads to
+            # references to a free variable `func` that isn't defined in the
+            # prepared environment.  Prefer the unwrapped version for serialization.
+            unwrapped = inspect.unwrap(v)
+            if unwrapped is not v and inspect.isgeneratorfunction(unwrapped):
+                v = unwrapped
+
             name = v.__name__
             name = k if name == "<lambda>" else name
 
