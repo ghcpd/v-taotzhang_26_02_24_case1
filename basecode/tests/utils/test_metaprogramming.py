@@ -9,6 +9,7 @@ from pytest_mock.plugin import MockerFixture
 from sqlglot import exp
 from sqlglot import exp as expressions
 from sqlglot.expressions import to_table
+from contextlib import contextmanager
 
 import tests.utils.test_date as test_date
 from sqlmesh.core.dialect import normalize_model_name
@@ -188,6 +189,16 @@ def test_serialize_env_error() -> None:
         serialize_env({"test_date": test_date}, path=Path("tests/utils"))
 
 
+@contextmanager
+def testing_context_manager():
+    yield "cm_ok"
+
+
+def func_with_context_manager() -> str:
+    with testing_context_manager() as v:
+        return v
+
+
 def test_serialize_env() -> None:
     env: t.Dict[str, t.Any] = {}
     path = Path("tests/utils")
@@ -283,3 +294,25 @@ class DataClass:
     return X + a""",
         ),
     }
+
+
+def test_contextmanager_serialization_roundtrip() -> None:
+    env: t.Dict[str, t.Any] = {}
+    path = Path("tests/utils")
+
+    build_env(func_with_context_manager, env=env, name="FUNC_CM", path=path)
+    serialized_env = serialize_env(env, path=path)
+
+    # Ensure we captured the contextmanager import
+    assert "contextmanager" in serialized_env
+    assert serialized_env["contextmanager"].payload == "from contextlib import contextmanager"
+
+    # Ensure we serialized the original function definition, not the helper that
+    # references a free variable named `func`
+    cm_payload = serialized_env["testing_context_manager"].payload
+    assert "func" not in cm_payload
+    assert "contextmanager" in cm_payload  # decorator preserved
+
+    prepared_env = prepare_env(serialized_env)
+    assert "func_with_context_manager" in prepared_env
+    assert prepared_env["func_with_context_manager"]() == "cm_ok"

@@ -201,6 +201,23 @@ def decorators(func: t.Callable, root_node: t.Optional[ast.Module] = None) -> t.
     return unique(decorators)
 
 
+def _unwrap(obj: t.Any) -> t.Any:
+    """Safely unwrap decorated callables.
+
+    Some decorators (e.g. :func:`contextlib.contextmanager`) wrap the user
+    function in a helper that closes over a ``func`` free variable. Serializing
+    that helper without its closure causes ``NameError: name 'func' is not defined``
+    when rehydrated. We prefer to serialize the original function definition
+    instead to preserve readability and correctness.
+    """
+
+    try:
+        return inspect.unwrap(obj)
+    except Exception:
+        # unwrap may raise on non-callables or weird objects; just return as-is
+        return obj
+
+
 def normalize_source(obj: t.Any) -> str:
     """Rewrites an object's source with formatting and doc strings removed by using Python ast.
 
@@ -210,6 +227,7 @@ def normalize_source(obj: t.Any) -> str:
     Returns:
         A string representation of the normalized function.
     """
+    obj = _unwrap(obj)
     root_node = parse_source(obj)
 
     for node in ast.walk(root_node):
@@ -356,19 +374,25 @@ def serialize_env(env: t.Dict[str, t.Any], path: Path) -> t.Dict[str, Executable
 
     for k, v in env.items():
         if callable(v):
-            name = v.__name__
+            # unwrap decorated callables to serialize the original function
+            # definition instead of an auto-generated helper that may rely on
+            # closures (e.g. contextlib.contextmanager wraps with a helper that
+            # references a free var named `func`).
+            serializable_obj = _unwrap(v)
+
+            name = serializable_obj.__name__
             name = k if name == "<lambda>" else name
 
             # We can't call getfile on built-in callables
             # https://docs.python.org/3/library/inspect.html#inspect.getfile
             file_path = (
-                Path(inspect.getfile(inspect.unwrap(v))) if not inspect.isbuiltin(v) else None
+                Path(inspect.getfile(serializable_obj)) if not inspect.isbuiltin(v) else None
             )
 
             if _is_relative_to(file_path, path):
                 serialized[k] = Executable(
                     name=name,
-                    payload=normalize_source(v),
+                    payload=normalize_source(serializable_obj),
                     kind=ExecutableKind.DEFINITION,
                     # Do `as_posix` to serialize windows path back to POSIX
                     path=t.cast(Path, file_path).relative_to(path.absolute()).as_posix(),

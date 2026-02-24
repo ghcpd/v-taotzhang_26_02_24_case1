@@ -1,0 +1,11 @@
+When a Python model uses a function decorated with `@contextmanager`, serializing the environment throws `NameError: name 'func' is not defined`. This completely breaks loading models that use context managers.
+
+I want this to work properly - functions with the context manager decorator should serialize and execute correctly without throwing weird NameErrors.
+
+There's a test script, run it to see the issue:
+
+```bash
+python test_context_manager_serialization.py
+```
+
+Fix it and make sure the test passes. Also write a README.md explaining what you changed.
