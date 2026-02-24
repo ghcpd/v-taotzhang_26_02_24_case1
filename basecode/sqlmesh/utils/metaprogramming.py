@@ -136,9 +136,16 @@ def getsource(obj: t.Any) -> str:
     inspect.getsource doesn't find decorators in python < 3.9
     https://github.com/python/cpython/commit/696136b993e11b37c4f34d729a0375e5ad544ade
     """
-    path = inspect.getsourcefile(obj)
+    # Unwrap decorated functions (e.g., @contextmanager, @wraps) to get the actual source
+    # This prevents issues with wrapper functions that have internal variable references
+    unwrapped_obj = inspect.unwrap(obj)
+    path = inspect.getsourcefile(unwrapped_obj)
+    # Unwrap decorated functions (e.g., @contextmanager, @wraps) to get the actual source
+    # This prevents issues with wrapper functions that have internal variable references
+    unwrapped_obj = inspect.unwrap(obj)
+    path = inspect.getsourcefile(unwrapped_obj)
     if path:
-        module = inspect.getmodule(obj, path)
+        module = inspect.getmodule(unwrapped_obj, path)
 
         if module:
             lines = linecache.getlines(path, module.__dict__)
@@ -148,8 +155,8 @@ def getsource(obj: t.Any) -> str:
         def join_source(lnum: int) -> str:
             return "".join(inspect.getblock(lines[lnum:]))
 
-        if inspect.isclass(obj):
-            qualname = obj.__qualname__
+        if inspect.isclass(unwrapped_obj):
+            qualname = unwrapped_obj.__qualname__
             source = "".join(lines)
             tree = ast.parse(source)
             class_finder = _ClassFinder(qualname)
@@ -157,10 +164,10 @@ def getsource(obj: t.Any) -> str:
                 class_finder.visit(tree)
             except ClassFoundException as e:
                 return join_source(e.args[0])
-        elif inspect.isfunction(obj):
-            obj = obj.__code__
-            if hasattr(obj, "co_firstlineno"):
-                lnum = obj.co_firstlineno - 1
+        elif inspect.isfunction(unwrapped_obj):
+            code_obj = unwrapped_obj.__code__
+            if hasattr(code_obj, "co_firstlineno"):
+                lnum = code_obj.co_firstlineno - 1
                 pat = re.compile(r"^(\s*def\s)|(\s*async\s+def\s)|(.*(?<!\w)lambda(:|\s))|^(\s*@)")
                 while lnum > 0:
                     try:
