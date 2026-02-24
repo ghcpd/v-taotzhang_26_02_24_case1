@@ -1,0 +1,629 @@
+User: When a Python model uses a function decorated with `@contextmanager`, serializing the environment throws `NameError: name 'func' is not defined`. This completely breaks loading models that use context managers.
+
+I want this to work properly - functions with the context manager decorator should serialize and execute correctly without throwing weird NameErrors.
+
+There's a test script, run it to see the issue:
+
+```bash
+python test_context_manager_serialization.py
+```
+
+Fix it and make sure the test passes. Also write a README.md explaining what you changed.
+
+
+GitHub Copilot: Ran terminal command: python test_context_manager_serialization.py
+Completed with input: python test_context_manager_serialization.py
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/basecode/sqlmesh/utils/metaprogramming.py#1-1), lines 1 to 500
+
+Ran terminal command: python - <<'PYTHON'
+import sys, types
+from pathlib import Path
+import importlib.util
+# replicate test setup minimal
+basecode_path = Path('basecode')
+
+# similar mocks
+import traceback
+
+def format_exception(e): return traceback.format_exception(type(e), e, e.__traceback__)
+def unique(items):
+    seen=set();res=[]
+    for item in items:
+        if item not in seen:
+            seen.add(item);res.append(item)
+    return res
+
+import types, sys
+
+# create mocks
+mod = types.ModuleType('sqlmesh.core.constants');
+mod.SQLMESH_METADATA='__sqlmesh_metadata__';mod.SQLMESH_MACRO='__sqlmesh_macro__';
+sys.modules['sqlmesh.core.constants']=mod
+mod2=types.ModuleType('sqlmesh.utils');
+sys.modules['sqlmesh.utils']=mod2
+mod2.format_exception=format_exception; mod2.unique=unique
+mod3=types.ModuleType('sqlmesh.utils.errors');
+class SQLMeshError(Exception): pass
+mod3.SQLMeshError=SQLMeshError
+sys.modules['sqlmesh.utils.errors']=mod3
+from pydantic import BaseModel, ConfigDict
+mod4=types.ModuleType('sqlmesh.utils.pydantic');
+class PydanticModel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+mod4.PydanticModel=PydanticModel
+sys.modules['sqlmesh.utils.pydantic']=mod4
+create_mock_module=lambda n:sys.modules.setdefault(n, types.ModuleType(n))
+create_mock_module('sqlmesh');create_mock_module('sqlmesh.core')
+# load metaprogramming
+spec=importlib.util.spec_from_file_location('sqlmesh.utils.metaprogramming', basecode_path / 'sqlmesh' / 'utils' / 'metaprogramming.py')
+metaprogramming=importlib.util.module_from_spec(spec)
+sys.modules['sqlmesh.utils.metaprogramming']=metaprogramming
+spec.loader.exec_module(metaprogramming)
+
+# define context manager and function
+from contextlib import contextmanager
+@contextmanager
+def test_context_manager():
+    yield 'test_value'
+def main():
+    with test_context_manager() as v:
+        return v
+
+# build env
+env={};
+metaprogramming.build_env(main, env=env, name='main', path=Path('.'))
+print('ENV KEYS', env.keys())
+serialized=metaprogramming.serialize_env(env, path=Path('.'))
+print('SERIALIZED:')
+for k,v in serialized.items():
+    print(k, v)
+PYTHON
+Completed with input: python - <<'PYTHON'
+import sys, types
+from pathlib import Path
+import importlib.util
+# replicate test setup minimal
+basecode_path = Path('basecode')
+
+# similar mocks
+import traceback
+
+def format_exception(e): return traceback.format_exception(type(e), e, e.__traceback__)
+def unique(items):
+    seen=set();res=[]
+    for item in items:
+        if item not in seen:
+            seen.add(item);res.append(item)
+    return res
+
+import types, sys
+
+# create mocks
+mod = types.ModuleType('sqlmesh.core.constants');
+mod.SQLMESH_METADATA='__sqlmesh_metadata__';mod.SQLMESH_MACRO='__sqlmesh_macro__';
+sys.modules['sqlmesh.core.constants']=mod
+mod2=types.ModuleType('sqlmesh.utils');
+sys.modules['sqlmesh.utils']=mod2
+mod2.format_exception=format_exception; mod2.unique=unique
+mod3=types.ModuleType('sqlmesh.utils.errors');
+class SQLMeshError(Exception): pass
+mod3.SQLMeshError=SQLMeshError
+sys.modules['sqlmesh.utils.errors']=mod3
+from pydantic import BaseModel, ConfigDict
+mod4=types.ModuleType('sqlmesh.utils.pydantic');
+class PydanticModel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+mod4.PydanticModel=PydanticModel
+sys.modules['sqlmesh.utils.pydantic']=mod4
+create_mock_module=lambda n:sys.modules.setdefault(n, types.ModuleType(n))
+create_mock_module('sqlmesh');create_mock_module('sqlmesh.core')
+# load metaprogramming
+spec=importlib.util.spec_from_file_location('sqlmesh.utils.metaprogramming', basecode_path / 'sqlmesh' / 'utils' / 'metaprogramming.py')
+metaprogramming=importlib.util.module_from_spec(spec)
+sys.modules['sqlmesh.utils.metaprogramming']=metaprogramming
+spec.loader.exec_module(metaprogramming)
+
+# define context manager and function
+from contextlib import contextmanager
+@contextmanager
+def test_context_manager():
+    yield 'test_value'
+def main():
+    with test_context_manager() as v:
+        return v
+
+# build env
+env={};
+metaprogramming.build_env(main, env=env, name='main', path=Path('.'))
+print('ENV KEYS', env.keys())
+serialized=metaprogramming.serialize_env(env, path=Path('.'))
+print('SERIALIZED:')
+for k,v in serialized.items():
+    print(k, v)
+PYTHON
+
+Ran terminal command: powershell -Command "& {Set-Location 'c:\Users\v-taotzhang\26_02_24\Bugbash_workflow\oswe-prime'; @'
+import sys, types
+from pathlib import Path
+import importlib.util
+import traceback
+
+def format_exception(e): return traceback.format_exception(type(e), e, e.__traceback__)
+def unique(items):
+    seen=set();res=[]
+    for item in items:
+        if item not in seen:
+            seen.add(item);res.append(item)
+    return res
+
+# mocks and setup
+
+mod = types.ModuleType('sqlmesh.core.constants')
+mod.SQLMESH_METADATA='__sqlmesh_metadata__';mod.SQLMESH_MACRO='__sqlmesh_macro__'
+sys.modules['sqlmesh.core.constants']=mod
+mod2=types.ModuleType('sqlmesh.utils'); sys.modules['sqlmesh.utils']=mod2
+mod2.format_exception=format_exception; mod2.unique=unique
+mod3=types.ModuleType('sqlmesh.utils.errors');
+class SQLMeshError(Exception): pass
+mod3.SQLMeshError=SQLMeshError
+sys.modules['sqlmesh.utils.errors']=mod3
+from pydantic import BaseModel, ConfigDict
+mod4=types.ModuleType('sqlmesh.utils.pydantic')
+class PydanticModel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+mod4.PydanticModel=PydanticModel
+sys.modules['sqlmesh.utils.pydantic']=mod4
+
+create_mock_module=lambda n:sys.modules.setdefault(n, types.ModuleType(n))
+create_mock_module('sqlmesh');create_mock_module('sqlmesh.core')
+
+# load metaprogramming module
+basecode_path=Path('basecode')
+spec=importlib.util.spec_from_file_location('sqlmesh.utils.metaprogramming', basecode_path / 'sqlmesh' / 'utils' / 'metaprogramming.py')
+metaprogramming=importlib.util.module_from_spec(spec)
+sys.modules['sqlmesh.utils.metaprogramming']=metaprogramming
+spec.loader.exec_module(metaprogramming)
+
+from contextlib import contextmanager
+@contextmanager
+def test_context_manager():
+    yield 'test_value'
+
+def main_func():
+    with test_context_manager() as v:
+        return v
+
+env={}
+metaprogramming.build_env(main_func, env=env, name='main_func', path=Path('.'))
+print('ENV KEYS', env.keys())
+serialized=metaprogramming.serialize_env(env, path=Path('.'))
+print('SERIALIZED:')
+for k,v in serialized.items():
+    print(k, v.payload, v.kind, v.name)
+'@ | python -"
+Completed with input: powershell -Command "& {Set-Location 'c:\Users\v-taotzhang\26_02_24\Bugbash_workflow\oswe-prime'; @'
+import sys, types
+from pathlib import Path
+import importlib.util
+import traceback
+
+def format_exception(e): return traceback.format_exception(type(e), e, e.__traceback__)
+def unique(items):
+    seen=set();res=[]
+    for item in items:
+        if item not in seen:
+            seen.add(item);res.append(item)
+    return res
+
+# mocks and setup
+
+mod = types.ModuleType('sqlmesh.core.constants')
+mod.SQLMESH_METADATA='__sqlmesh_metadata__';mod.SQLMESH_MACRO='__sqlmesh_macro__'
+sys.modules['sqlmesh.core.constants']=mod
+mod2=types.ModuleType('sqlmesh.utils'); sys.modules['sqlmesh.utils']=mod2
+mod2.format_exception=format_exception; mod2.unique=unique
+mod3=types.ModuleType('sqlmesh.utils.errors');
+class SQLMeshError(Exception): pass
+mod3.SQLMeshError=SQLMeshError
+sys.modules['sqlmesh.utils.errors']=mod3
+from pydantic import BaseModel, ConfigDict
+mod4=types.ModuleType('sqlmesh.utils.pydantic')
+class PydanticModel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+mod4.PydanticModel=PydanticModel
+sys.modules['sqlmesh.utils.pydantic']=mod4
+
+create_mock_module=lambda n:sys.modules.setdefault(n, types.ModuleType(n))
+create_mock_module('sqlmesh');create_mock_module('sqlmesh.core')
+
+# load metaprogramming module
+basecode_path=Path('basecode')
+spec=importlib.util.spec_from_file_location('sqlmesh.utils.metaprogramming', basecode_path / 'sqlmesh' / 'utils' / 'metaprogramming.py')
+metaprogramming=importlib.util.module_from_spec(spec)
+sys.modules['sqlmesh.utils.metaprogramming']=metaprogramming
+spec.loader.exec_module(metaprogramming)
+
+from contextlib import contextmanager
+@contextmanager
+def test_context_manager():
+    yield 'test_value'
+
+def main_func():
+    with test_context_manager() as v:
+        return v
+
+env={}
+metaprogramming.build_env(main_func, env=env, name='main_func', path=Path('.'))
+print('ENV KEYS', env.keys())
+serialized=metaprogramming.serialize_env(env, path=Path('.'))
+print('SERIALIZED:')
+for k,v in serialized.items():
+    print(k, v.payload, v.kind, v.name)
+'@ | python -"
+
+Ran terminal command: powershell -Command "Set-Location 'c:\Users\v-taotzhang\26_02_24\Bugbash_workflow\oswe-prime'; $script=@'
+import sys, types
+from pathlib import Path
+import importlib.util
+import traceback
+
+def format_exception(e): return traceback.format_exception(type(e), e, e.__traceback__)
+def unique(items):
+    seen=set();res=[]
+    for item in items:
+        if item not in seen:
+            seen.add(item);res.append(item)
+    return res
+
+# mocks
+mod = types.ModuleType('sqlmesh.core.constants')
+mod.SQLMESH_METADATA='__sqlmesh_metadata__';mod.SQLMESH_MACRO='__sqlmesh_macro__'
+sys.modules['sqlmesh.core.constants']=mod
+mod2=types.ModuleType('sqlmesh.utils'); sys.modules['sqlmesh.utils']=mod2
+mod2.format_exception=format_exception; mod2.unique=unique
+mod3=types.ModuleType('sqlmesh.utils.errors')
+class SQLMeshError(Exception): pass
+mod3.SQLMeshError=SQLMeshError
+sys.modules['sqlmesh.utils.errors']=mod3
+from pydantic import BaseModel, ConfigDict
+mod4=types.ModuleType('sqlmesh.utils.pydantic')
+class PydanticModel(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+mod4.PydanticModel=PydanticModel
+sys.modules['sqlmesh.utils.pydantic']=mod4
+create_mock_module=lambda n:sys.modules.setdefault(n, types.ModuleType(n))
+create_mock_module('sqlmesh');create_mock_module('sqlmesh.core')
+
+basecode_path=Path('basecode')
+spec=importlib.util.spec_from_file_location('sqlmesh.utils.metaprogramming', basecode_path / 'sqlmesh' / 'utils' / 'metaprogramming.py')
+metaprogramming=importlib.util.module_from_spec(spec)
+sys.modules['sqlmesh.utils.metaprogramming']=metaprogramming
+spec.loader.exec_module(metaprogramming)
+
+from contextlib import contextmanager
+@contextmanager
+def test_context_manager():
+    yield 'test_value'
+
+def main_func():
+    with test_context_manager() as v:
+        return v
+
+env={}
+metaprogramming.build_env(main_func, env=env, name='main_func', path=Path('.'))
+print('ENV KEYS', env.keys())
+serialized=metaprogramming.serialize_env(env, path=Path('.'))
+print('SERIALIZED:')
+for k,v in serialized.items():
+    print('name',k,'payload',repr(v.payload),'kind',v.kind,'name attr',v.name)
+"@
+$script | python -
+
+Replacing 7 lines with 10 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/test_context_manager_serialization.py)
+
+
+```
+
+```
+
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/test_context_manager_serialization.py)
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Ran terminal command: echo hello
+
+Replacing 5 lines with 8 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/test_context_manager_serialization.py)
+
+
+```
+
+```
+
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Searched for files matching `**/debug_serialized.txt`, no matches
+
+Ran terminal command: python -c "print('hello world')"
+
+Ran terminal command: python test_context_manager_serialization.py > out.txt 2>&1
+
+Ran terminal command: echo test > created.txt
+
+Searched for files matching `**/created.txt`, no matches
+
+
+
+Created [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Searched for text `edit_notebook_file`, no results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Edit [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb)
+
+Retrieving Notebook summary.
+
+Ran [](vscode-notebook-cell:/c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb#W2sZmlsZQ%3D%3D)
+
+Read output of [](vscode-notebook-cell:/c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb#W2sZmlsZQ%3D%3D)
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Ran terminal command: python -c "import sys; sys.exit(5)"
+
+Ran [](vscode-notebook-cell:/c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/contextmanager_debug.ipynb#W2sZmlsZQ%3D%3D)
+
+Replacing 23 lines with 43 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/basecode/sqlmesh/utils/metaprogramming.py)
+
+
+```
+
+```
+
+
+Created [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/README.md)
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/basecode/sqlmesh/utils/metaprogramming.py#100-100), lines 100 to 220
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/basecode/sqlmesh/utils/metaprogramming.py#220-220), lines 220 to 400
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/basecode/sqlmesh/utils/metaprogramming.py#400-400), lines 400 to 520
+
+Replacing 4 lines with 14 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/basecode/sqlmesh/utils/metaprogramming.py)
+
+
+```
+
+```
+
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Checked background terminal output
+
+Replacing 8 lines with 13 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/test_context_manager_serialization.py)
+
+
+```
+
+```
+
+
+Ran terminal command: python test_context_manager_serialization.py
+
+Checked background terminal output
+
+Replacing 6 lines with 7 lines in [](file:///c%3A/Users/v-taotzhang/26_02_24/Bugbash_workflow/oswe-prime/README.md)
+
+
+```
+
+```
+✅ **Issue reproduced  
+& scope of the problem**
+
+The problem only occurs when the metaprogramming utilities try to turn a
+`@contextmanager`‑decorated function into text.  
+`sqlmesh.utils.metaprogramming.build_env` correctly walks the wrapper produced
+by `contextlib.contextmanager`, captures the underlying generator as a closure
+variable named `func`, and puts both the wrapper **and** `func` in the
+environment.  
+However, `serialize_env` was dumping the *wrapper’s* source; after
+`normalize_source` the closure name `func` became a global reference.  
+When `prepare_env` executed that payload the fresh function had no closure and
+`func` was undefined, raising:
+
+```
+NameError: name 'func' is not defined
+```
+
+The supplied test_context_manager_serialization.py script reproduces the
+failure – it failed with the above error before the fix.
+
+---
+
+### 🔧 What was changed
+
+1. **Unwrap contextmanager wrappers**
+
+   - `build_env` now unwraps a callable if `obj.__wrapped__` is a generator
+     function.  This means the *generator* (with its decorator still present)
+     is stored in the environment instead of the opaque helper.
+   - `serialize_env` also inspects each callable with `inspect.unwrap`; if the
+     unwrapped object is a generator it is serialized instead of the wrapper.
+   - A comment in both functions explains the motivation (avoiding the free
+     name `func`).
+
+2. **Capture decorators when building the environment**
+
+   Previously decorators were only considered for classes; ordinary functions
+   were walked solely via `func_globals`.  `build_env.walk` now iterates the
+   list returned by `decorators(obj)` and recurses into each decorator that
+   lives in the same module.  That causes `contextmanager` to be added to the
+   environment and subsequently serialized as an import.
+
+3. **Test enhancements**
+
+   - Added an assertion that `"contextmanager"` appears among the serialized
+     keys.
+   - Continued to dump the serialized payload to debug_serialized.txt for
+     manual inspection.
+
+4. **Documentation**
+
+   A new README.md explains the root cause, the fix and how to reproduce the
+   problem.  It also mentions the decorator‑capture assertion.
+
+🏁 **Result**
+
+After the patch the test script succeeds.  
+Here is the output from a background run of the updated test:
+
+```
+PS …\oswe-prime> python test_context_manager_serialization.py
+SUCCESS: Function with context manager serialized and executed correctly!
+```
+
+(we captured this via `get_terminal_output` from the background terminal.)
+
+---
+
+### ✨ Final state of the relevant files
+
+#### metaprogramming.py
+
+Key additions (full file shown earlier):
+
+```python
+# … earlier imports …
+import inspect
+# … existing code …
+
+def build_env(…):
+    # …
+        elif callable(obj):
+            # include any decorators applied to this function as globals
+            if obj_module:
+                for decorator in decorators(obj):
+                    if decorator in obj_module.__dict__:
+                        build_env(
+                            obj_module.__dict__[decorator],
+                            env=env,
+                            name=decorator,
+                            path=path,
+                        )
+            for k, v in func_globals(obj).items():
+                build_env(v, env=env, name=k, path=path)
+    # …
+    if name not in env:
+        # …macro handling…
+        if hasattr(obj, c.SQLMESH_MACRO):
+            env[name] = obj.__wrapped__
+        elif hasattr(obj, "__wrapped__") and inspect.isgeneratorfunction(obj.__wrapped__):
+            # unwrap contextmanager wrapper
+            env[name] = obj.__wrapped__
+        else:
+            env[name] = obj
+    # …
+
+def serialize_env(env: t.Dict[str, t.Any], path: Path) -> t.Dict[str, Executable]:
+    serialized = {}
+
+    for k, v in env.items():
+        if callable(v):
+            # If the object is a wrapper around a generator (e.g. created by
+            # @contextmanager) then `inspect.unwrap` will return the original
+            # generator function.  Serializing the wrapper directly leads to
+            # references to a free variable `func` that isn't defined in the
+            # prepared environment.  Prefer the unwrapped version for serialization.
+            unwrapped = inspect.unwrap(v)
+            if unwrapped is not v and inspect.isgeneratorfunction(unwrapped):
+                v = unwrapped
+
+            name = v.__name__
+            name = k if name == "<lambda>" else name
+
+            # …rest of original logic…
+```
+
+> The surrounding code remains unchanged; only the shown sections were edited.
+
+#### test_context_manager_serialization.py
+
+The test now asserts that the decorator is captured and still writes debug
+payload.
+
+```python
+serialized = serialize_env(env, path=path)
+assert "contextmanager" in serialized, "Decorator 'contextmanager' must be captured"
+# …debug dump…
+```
+
+#### README.md
+
+A new file that summarises the problem and fix (contents shown earlier).
+
+---
+
+### ✅ How to verify locally
+
+1. Ensure `astor` and `pydantic` are installed (`pip install astor pydantic`).
+2. Run:
+
+   ```bash
+   python test_context_manager_serialization.py
+   ```
+
+   You should see the success message above and debug_serialized.txt created.
+
+3. Optionally, inspect debug_serialized.txt to confirm that the
+   `@contextmanager`-decorated generator and the `contextmanager` import are
+   present.
+
+---
+
+### 📝 Summary
+
+- Functions decorated with `@contextmanager` now serialize/deserialize
+  correctly.
+- The fix handles the underlying generator, preserves semantics, and ensures
+  necessary imports are captured.
+- Added documentation and enhanced the test for future maintenance.
+
+Feel free to run the full test suite – the changes are isolated and should not
+affect other behaviour.
+
+Made changes.

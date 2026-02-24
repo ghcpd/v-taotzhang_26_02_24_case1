@@ -112,6 +112,17 @@ def test_serialize_function_with_context_manager():
     
     # Serialize the environment
     serialized = serialize_env(env, path=path)
+    # The contextmanager decorator itself should also be included in the
+    # serialized environment (as an import) so that the decorated generator can
+    # be re-created when preparing.
+    assert "contextmanager" in serialized, "Decorator 'contextmanager' must be captured"
+
+    # dump debug info to file since terminal output may be truncated
+    with open(path / 'debug_serialized.txt', 'w', encoding='utf8') as f:
+        f.write('KEYS: ' + ','.join(serialized.keys()) + '\n')
+        for k, v in serialized.items():
+            f.write(f"ITEM {k} kind={v.kind} name={v.name}\n")
+            f.write(v.payload + '\n---\n')
     
     # Prepare (execute) the serialized environment
     # This should not raise any NameError or other exceptions
